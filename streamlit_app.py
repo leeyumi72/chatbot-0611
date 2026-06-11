@@ -1,6 +1,7 @@
 import streamlit as st
 from openai import OpenAI, AuthenticationError, RateLimitError
 from datetime import datetime
+from streamlit_js_eval import streamlit_js_eval
 import config
 
 st.set_page_config(
@@ -206,7 +207,35 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# 입력 처리 (빠른 질문 버튼 or 직접 입력)
+# 음성 입력
+if not st.session_state.get("listening"):
+    if st.button("🎤 음성으로 입력", help="Chrome/Edge에서 지원됩니다"):
+        st.session_state.listening = True
+        st.rerun()
+else:
+    st.info("듣고 있습니다... 말씀해주세요.", icon="🎤")
+    stt_result = streamlit_js_eval(
+        js_expressions="""
+        new Promise((resolve) => {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) { resolve(null); return; }
+            const r = new SR();
+            r.lang = 'ko-KR';
+            r.interimResults = false;
+            r.onresult = (e) => resolve(e.results[0][0].transcript);
+            r.onerror = () => resolve(null);
+            r.start();
+        })
+        """,
+        key="stt",
+    )
+    if stt_result is not None:
+        st.session_state.listening = False
+        if stt_result:
+            st.session_state["quick_input"] = stt_result
+        st.rerun()
+
+# 입력 처리 (음성 / 빠른 질문 버튼 / 직접 입력)
 pending = st.session_state.get("quick_input")
 if pending:
     del st.session_state["quick_input"]
