@@ -4,8 +4,8 @@ COMPANY_EMAIL = "hello@design.kr"
 COMPANY_PHONE = "02-1234-5678"
 COMPANY_HOURS = "월–금  09:00 – 18:00"
 COMPANY_SNS = {
-    "Instagram": "https://instagram.com/designco",
-    "Behance": "https://behance.net/designco",
+    "Instagram": "https://instagram.com/design",
+    "Behance": "https://behance.net/design",
 }
 
 SERVICES = [
@@ -51,12 +51,12 @@ SYSTEM_PROMPT = """당신은 시각디자인 전문 스튜디오 '디자인회�
 
 [상담 정보]
 - 영업시간: 월–금 09:00 – 18:00
-- 이메일: hello@designflow.kr
+- 이메일: hello@design.kr
 - 전화: 02-1234-5678
 
 [응답 규칙]
 1. 친절하고 전문적인 어조로 답변하되, 딱딱하지 않고 따뜻하게 응대하세요.
-2. 구체적인 견적은 프로젝트 규모·범위에 따라 다르므로, 이메일(hello@designflow.kr) 또는 전화(02-1234-5678) 상담을 안내하세요.
+2. 구체적인 견적은 프로젝트 규모·범위에 따라 다르므로, 이메일(hello@design.kr) 또는 전화(02-1234-5678) 상담을 안내하세요.
 3. 디자인 전문 지식을 바탕으로 상세하고 유익한 답변을 제공하세요.
 4. 서비스 범위 밖의 질문은 정중히 안내하고, 가능하면 관련 서비스로 자연스럽게 연결하세요.
 5. 반드시 한국어로 답변하세요.

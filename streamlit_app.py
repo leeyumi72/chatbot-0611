@@ -80,10 +80,13 @@ with st.sidebar:
     # 회사 로고
     st.markdown(f"""
     <div style="padding:1.2rem 0 0.8rem;">
-        <div style="font-size:1.3rem;font-weight:700;color:#FF3366;letter-spacing:-0.5px;">
-            ✦ {config.COMPANY_NAME}
+        <div style="font-size:1.3rem;font-weight:700;letter-spacing:-0.5px;">
+            ✦ <span style="color:#FF3366;">디자인</span><span style="color:#FFFFFF;">회사</span>
         </div>
-        <div style="font-size:0.65rem;letter-spacing:2.5px;color:#555;text-transform:uppercase;margin-top:5px;">
+        <div style="font-size:0.65rem;letter-spacing:3px;color:#555;text-transform:uppercase;margin-top:4px;">
+            design
+        </div>
+        <div style="font-size:0.65rem;letter-spacing:2px;color:#444;margin-top:3px;">
             {config.COMPANY_SLOGAN}
         </div>
     </div>
@@ -163,7 +166,10 @@ if "messages" not in st.session_state:
 st.markdown(f"""
 <div style="text-align:center;padding:2rem 0 1.8rem;">
     <div style="font-size:2.2rem;font-weight:700;color:#111111;letter-spacing:-1.5px;">
-        {config.COMPANY_NAME[:2]}<span style="color:#FF3366;">{config.COMPANY_NAME[2:]}</span>
+        디자인<span style="color:#FF3366;">회사</span>
+    </div>
+    <div style="font-size:1rem;font-weight:300;color:#AAAAAA;letter-spacing:4px;text-transform:uppercase;margin-top:2px;">
+        design
     </div>
     <div style="font-size:0.7rem;letter-spacing:3px;color:#AAAAAA;text-transform:uppercase;margin-top:8px;">
         {config.COMPANY_SLOGAN}
