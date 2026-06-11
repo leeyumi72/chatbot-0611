@@ -63,6 +63,34 @@ section[data-testid="stSidebar"] .stButton > button:hover {
     color: #FF3366;
     background-color: #fff5f7;
 }
+
+/* 마이크 버튼 */
+div[data-testid="stHorizontalBlock"]:has(.mic-marker) button {
+    background: #FF3366 !important;
+    border: none !important;
+    border-radius: 50% !important;
+    color: white !important;
+    font-size: 1.5rem !important;
+    width: 60px !important;
+    height: 60px !important;
+    padding: 0 !important;
+    box-shadow: 0 4px 20px rgba(255,51,102,0.4) !important;
+    transition: transform 0.15s, box-shadow 0.15s !important;
+}
+div[data-testid="stHorizontalBlock"]:has(.mic-marker) button:hover {
+    transform: scale(1.08) !important;
+    box-shadow: 0 6px 25px rgba(255,51,102,0.55) !important;
+}
+
+/* 음성 인식 중 펄스 애니메이션 */
+@keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(255,51,102,0.5); }
+    70%  { box-shadow: 0 0 0 16px rgba(255,51,102,0); }
+    100% { box-shadow: 0 0 0 0 rgba(255,51,102,0); }
+}
+.mic-listening button {
+    animation: pulse 1.2s infinite !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -207,13 +235,26 @@ for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# 음성 입력
-if not st.session_state.get("listening"):
-    if st.button("🎤 음성으로 입력", help="Chrome/Edge에서 지원됩니다"):
-        st.session_state.listening = True
-        st.rerun()
-else:
-    st.info("듣고 있습니다... 말씀해주세요.", icon="🎤")
+# 마이크 버튼 (채팅 입력창 바로 위, 중앙)
+st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
+
+listening = st.session_state.get("listening", False)
+anim_class = "mic-listening" if listening else ""
+st.markdown(f'<div class="{anim_class}">', unsafe_allow_html=True)
+col_l, col_mic, col_r = st.columns([4, 1, 4])
+with col_mic:
+    st.markdown('<div class="mic-marker"></div>', unsafe_allow_html=True)
+    mic_clicked = st.button("🎙️", help="음성으로 입력 (Chrome/Edge)", use_container_width=False)
+st.markdown('</div>', unsafe_allow_html=True)
+
+if listening:
+    st.markdown("<p style='text-align:center;font-size:0.78rem;color:#FF3366;margin:0 0 0.5rem;'>듣고 있습니다... 말씀해주세요.</p>", unsafe_allow_html=True)
+
+if mic_clicked and not listening:
+    st.session_state.listening = True
+    st.rerun()
+
+if listening:
     stt_result = streamlit_js_eval(
         js_expressions="""
         new Promise((resolve) => {
