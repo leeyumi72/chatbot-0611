@@ -1,3 +1,4 @@
+import base64
 import streamlit as st
 from openai import OpenAI, AuthenticationError, RateLimitError
 from datetime import datetime
@@ -91,6 +92,26 @@ div[data-testid="stHorizontalBlock"]:has(.mic-marker) button:hover {
 .mic-listening button {
     animation: pulse 1.2s infinite !important;
 }
+
+/* 이미지 첨부 영역 */
+.image-preview-box {
+    background: #ffffff;
+    border: 1.5px dashed #DDDDDD;
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+[data-testid="stFileUploader"] {
+    background: #ffffff;
+    border: 1.5px dashed #DDDDDD;
+    border-radius: 12px;
+    padding: 0.4rem 0.8rem;
+}
+[data-testid="stFileUploader"] label { font-size: 0.82rem !important; color: #888 !important; }
+[data-testid="stFileUploader"] section { padding: 0.3rem 0 !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -100,13 +121,11 @@ try:
 except Exception:
     openai_api_key = None
 
-# 기본값 (관리자 설정에서 덮어씀)
 model = "gpt-4o-mini"
 max_history = 20
 
 # ── 사이드바 ──────────────────────────────────────────
 with st.sidebar:
-    # 회사 로고
     st.markdown(f"""
     <div style="padding:1.2rem 0 0.8rem;">
         <div style="font-size:1.3rem;font-weight:700;letter-spacing:-0.5px;">
@@ -123,37 +142,32 @@ with st.sidebar:
 
     st.divider()
 
-    # 서비스 목록
     st.markdown('<p style="color:#FF3366;font-size:0.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Services</p>', unsafe_allow_html=True)
     for svc in config.SERVICES:
         st.markdown(f'<p style="color:#BBBBBB;font-size:0.83rem;margin:2px 0;">· {svc}</p>', unsafe_allow_html=True)
 
     st.divider()
 
-    # 연락처
     st.markdown('<p style="color:#FF3366;font-size:0.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Contact</p>', unsafe_allow_html=True)
     st.markdown(f'<p style="color:#BBBBBB;font-size:0.83rem;margin:3px 0;">📧 {config.COMPANY_EMAIL}</p>', unsafe_allow_html=True)
     st.markdown(f'<p style="color:#BBBBBB;font-size:0.83rem;margin:3px 0;">📞 {config.COMPANY_PHONE}</p>', unsafe_allow_html=True)
     st.markdown(f'<p style="color:#BBBBBB;font-size:0.83rem;margin:3px 0;">🕐 {config.COMPANY_HOURS}</p>', unsafe_allow_html=True)
 
-    # SNS
     sns_links = "  ".join([f'<a href="{url}" style="color:#777;font-size:0.78rem;text-decoration:none;">{name}</a>' for name, url in config.COMPANY_SNS.items()])
     st.markdown(f'<p style="margin-top:6px;">{sns_links}</p>', unsafe_allow_html=True)
 
     st.divider()
 
-    # 상담 분야
     category = st.selectbox("상담 분야 선택", list(config.CATEGORIES.keys()))
 
     st.divider()
 
-    # 버튼 행
     col1, col2 = st.columns(2)
     with col1:
         if st.button("🗑️ 초기화", use_container_width=True):
             st.session_state.messages = []
-            if "quick_input" in st.session_state:
-                del st.session_state["quick_input"]
+            st.session_state.pop("quick_input", None)
+            st.session_state.upload_key = st.session_state.get("upload_key", 0) + 1
             st.rerun()
     with col2:
         messages = st.session_state.get("messages", [])
@@ -170,13 +184,10 @@ with st.sidebar:
                 use_container_width=True,
             )
 
-    # API 키가 secrets.toml에 없으면 입력창 표시
     if not openai_api_key:
         st.divider()
-        openai_api_key = st.text_input("🔑 OpenAI API Key", type="password",
-                                       placeholder="sk-...")
+        openai_api_key = st.text_input("🔑 OpenAI API Key", type="password", placeholder="sk-...")
 
-    # 관리자 설정 (모델·기록 수만)
     with st.expander("⚙️ 관리자"):
         model = st.selectbox("모델", ["gpt-4o-mini", "gpt-4o"])
         max_history = st.slider("대화 유지 개수", 4, 40, 20, 2)
@@ -209,7 +220,7 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# 환영 메시지 + 빠른 질문 (메시지가 없을 때만)
+# 환영 메시지 + 빠른 질문
 if not st.session_state.messages:
     st.markdown("""
     <div style="background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);border-radius:16px;padding:1.8rem 2rem;margin-bottom:1.5rem;">
@@ -230,21 +241,45 @@ if not st.session_state.messages:
             st.session_state["quick_input"] = q
             st.rerun()
 
-# 기존 메시지 출력
+# 메시지 출력 (이미지 포함)
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
+        if msg.get("image"):
+            st.image(base64.b64decode(msg["image"]), width=280)
+        if msg.get("content"):
+            st.markdown(msg["content"])
 
-# 마이크 버튼 (채팅 입력창 바로 위, 중앙)
+# ── 입력 영역 ──────────────────────────────────────────
 st.markdown("<div style='height:0.5rem'></div>", unsafe_allow_html=True)
 
+# 이미지 첨부
+upload_key = st.session_state.get("upload_key", 0)
+uploaded_file = st.file_uploader(
+    "📎  이미지 첨부 (PNG · JPG · WEBP)",
+    type=["png", "jpg", "jpeg", "webp"],
+    label_visibility="visible",
+    key=f"uploader_{upload_key}",
+)
+
+if uploaded_file:
+    col_prev, col_clear = st.columns([5, 1])
+    with col_prev:
+        st.image(uploaded_file, width=180, caption=uploaded_file.name)
+    with col_clear:
+        st.markdown("<div style='padding-top:0.6rem'>", unsafe_allow_html=True)
+        if st.button("✕", help="이미지 제거"):
+            st.session_state.upload_key = upload_key + 1
+            st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
+
+# 마이크 버튼
 listening = st.session_state.get("listening", False)
 anim_class = "mic-listening" if listening else ""
 st.markdown(f'<div class="{anim_class}">', unsafe_allow_html=True)
 col_l, col_mic, col_r = st.columns([4, 1, 4])
 with col_mic:
     st.markdown('<div class="mic-marker"></div>', unsafe_allow_html=True)
-    mic_clicked = st.button("🎙️", help="음성으로 입력 (Chrome/Edge)", use_container_width=False)
+    mic_clicked = st.button("🎙️", help="음성으로 입력 (Chrome/Edge)")
 st.markdown('</div>', unsafe_allow_html=True)
 
 if listening:
@@ -276,29 +311,56 @@ if listening:
             st.session_state["quick_input"] = stt_result
         st.rerun()
 
-# 입력 처리 (음성 / 빠른 질문 버튼 / 직접 입력)
+# 채팅 입력 처리
 pending = st.session_state.get("quick_input")
 if pending:
     del st.session_state["quick_input"]
 chat_input_value = st.chat_input("무엇이든 편하게 물어보세요...")
 user_input = pending or chat_input_value
 
-if user_input:
-    st.session_state.messages.append({"role": "user", "content": user_input})
-    with st.chat_message("user"):
-        st.markdown(user_input)
+if user_input or (uploaded_file and not user_input):
+    text = user_input or ""
+    image_b64 = None
+    mime_type = None
 
+    if uploaded_file:
+        image_b64 = base64.b64encode(uploaded_file.read()).decode()
+        mime_type = uploaded_file.type
+        st.session_state.upload_key = upload_key + 1  # 전송 후 초기화
+
+    # 메시지 저장 및 표시
+    new_msg = {"role": "user", "content": text, "image": image_b64, "mime_type": mime_type}
+    st.session_state.messages.append(new_msg)
+    with st.chat_message("user"):
+        if image_b64:
+            st.image(base64.b64decode(image_b64), width=280)
+        if text:
+            st.markdown(text)
+
+    # API 메시지 구성 (이미지 포함 시 vision 형식)
     cat_ctx = f"\n\n[현재 상담 분야: {category}] {config.CATEGORIES.get(category, '')}"
-    api_messages = [{"role": "system", "content": config.SYSTEM_PROMPT + cat_ctx}] + [
-        {"role": m["role"], "content": m["content"]}
-        for m in st.session_state.messages[-max_history:]
-    ]
+    api_messages = [{"role": "system", "content": config.SYSTEM_PROMPT + cat_ctx}]
+    for m in st.session_state.messages[-max_history:]:
+        if m.get("image"):
+            content = []
+            if m["content"]:
+                content.append({"type": "text", "text": m["content"]})
+            content.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{m['mime_type']};base64,{m['image']}"}
+            })
+            api_messages.append({"role": m["role"], "content": content})
+        else:
+            api_messages.append({"role": m["role"], "content": m["content"]})
+
+    # 이미지 첨부 시 vision 지원 모델 강제
+    use_model = model if not image_b64 else ("gpt-4o" if model == "gpt-4o" else "gpt-4o-mini")
 
     try:
-        stream = client.chat.completions.create(model=model, messages=api_messages, stream=True)
+        stream = client.chat.completions.create(model=use_model, messages=api_messages, stream=True)
         with st.chat_message("assistant"):
             response = st.write_stream(stream)
-        st.session_state.messages.append({"role": "assistant", "content": response})
+        st.session_state.messages.append({"role": "assistant", "content": response, "image": None})
     except AuthenticationError:
         st.error("API 키가 올바르지 않습니다. 키를 확인해주세요.", icon="🔑")
     except RateLimitError:
